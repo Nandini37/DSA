@@ -1,55 +1,54 @@
-# Level 3 — URL Shortener - System Design | ScaleDojo
+# System Design Notes: URL Shortener (ScaleDojo Level 3)
 
-> ScaleDojo · Easy · missions 8/9 · captured 2026-12-31 · [open level](https://scaledojo.dev/playground/level_3)
+## Overview
+Design a horizontally scalable URL shortening service (like TinyURL or bit.ly) that generates unique 7-character short links and redirects users to the original long URL.
 
-## Problem
+### Requirements & Scale
+- **Functional:**
+  - Shorten long URLs to 7-character short keys
+  - Redirect `shortURL → longURL`
+- **Traffic & Storage:**
+  - **Writes:** 100M URLs/day (~1,160 QPS avg | **3.48K QPS peak**)
+  - **Reads:** 1B reads/day (~11,600 QPS avg | **34.8K QPS peak**)
+  - **Read-to-Write Ratio:** 10:1
+  - **Storage:** ~18.25 TB/year (at 500 bytes/URL)
+- **Non-Functional & Constraints:**
+  - **Latency:** <120ms
+  - **Scalability:** Horizontally scalable
+  - **Budget:** $11.45/hr limit (≈ $8,361/month)
 
-**Design an URL Shortener.**
+---
 
-Design a URL shortening service like TinyURL or bit.ly. Users submit a long URL and receive a short 7-character link. When someone clicks the short link, they are redirected to the original URL. The system needs to handle 100M URLs generated per day with a 10:1 read-to-write ratio. Read first Why Caching Works: Locality & Hit Rates Caching Strategies Database Sharding & Partitioning
+## Architecture & Component Sizing
 
-## Requirements
+| Component | Type / Spec | Role | Est. Cost |
+| :--- | :--- | :--- | :--- |
+| **Client** | User Device | Sends shorten and redirect requests | — |
+| **Load Balancer** | ALB - Standard (default) | Distributes incoming traffic to the web tier | ~$0.023/hr |
+| **Shortening Service** | Compute (`t3.medium` ×69) | App/Web server handling URL shortening and redirects | ~$2.87/hr |
+| **URL Cache** | Redis Cluster (3 shards) | Caches hot URL mappings for low-latency reads | ~$0.45/hr |
+| **URL Store** | Aurora `db.r5.2xlarge` ×6 (70%) | Persistent storage for URL mappings | ~$6.35/hr |
+| **Message Queue** | MSK `kafka.m5.large` (3 brokers ×2, 60%) | Decouples async workloads and write traffic | ~$1.26/hr |
+| **Monitoring & Alerting** | Grafana Cloud Pro (default) | Observability and alerting for the web server | ~$0.026/hr |
 
-| | |
-|---|---|
-| **Functional** | 1. Shorten URLs (short 7-char keys) 2. Redirect shortURL → longURL. |
-| **Non-Functional** | Scale to millions of clicks (10:1 read/write ratio) with <120ms latency. |
-| **Constraints** | Design must be horizontally scalable. |
-| **Budget** | $11.45/hr limit. ≈ $8,361 / month |
-| **Capacity** | 100M URLs/day write, 1B reads/day (10:1 ratio). Write QPS ~1, 160. Read QPS ~11, 600. Storage: ~18.25TB/year at 500 bytes/URL. |
-| **Key Trade-Off** | Cache-aside vs write-through: read speed vs data freshness. |
-| **Connection Direction** | Arrows follow the request, not the data, just like a real system design interview. |
+**Total Estimated Cost:** `~$10.98 / $11.45 per hr` (`≈ $8,019 / $8,361 per month`)
 
-## My design
+---
 
-_No components found on the canvas._
+## Key Design Decisions & Trade-offs
+- **Caching Strategy (Cache-Aside vs. Write-Through):** Using a Redis Cluster (3 shards) balances fast redirect latency (<120ms) against data freshness for read-heavy (10:1) workloads.
+- **Database Scaling & Sharding:**
+  - Scaled vertically to `Aurora db.r5.2xlarge` and horizontally across 6 instances to avoid peak overload.
+  - **Shard Key Strategy:** Shard/partition on the **short URL key** (or its hash) so redirect lookups route directly to a single shard without scatter-gather queries.
+- **Observability:** Connected `Shortening Service → Monitoring & Alerting` (Grafana Cloud Pro) to track latency, errors, and scaling behavior.
 
-### Request flow
+---
 
-```mermaid
-flowchart TD
-  Client["Client"]
-  LoadBalancer["Load Balancer"]
-  MessageQueue["Message Queue"]
-  URLCache["URL Cache"]
-  MonitoringAlerting["Monitoring & Alerting"]
-  ShorteningService["Shortening Service"]
-  URLStore["URL Store"]
-  Client --> LoadBalancer
-  MessageQueue --> URLCache
-  MessageQueue --> MonitoringAlerting
-  URLCache --> MonitoringAlerting
-  ShorteningService --> MessageQueue
-  MessageQueue --> URLStore
-  ShorteningService --> MonitoringAlerting
-  URLStore --> MonitoringAlerting
-  ShorteningService --> URLCache
-  ShorteningService --> URLStore
-  LoadBalancer --> ShorteningService
-```
-
-## My takeaways
-
-- Why this design works:
-- Trade-off I chose:
-- What I would change at larger scale:
+## Checklist & Next Steps (8/9 Complete)
+- [x] Add a Client
+- [x] Clients reach a Load Balancer
+- [x] Every Load Balancer reaches a Web Server
+- [x] Nothing is overloaded at peak (34.8K reads/s, 3.48K writes/s)
+- [x] Bonus: Add Monitoring for observability
+- [x] Bonus: Connect Web Server → Monitoring
+- [ ] **Remaining:** Confirm the URL Store shard key fits the read pattern (checked when clicking **RUN**)
