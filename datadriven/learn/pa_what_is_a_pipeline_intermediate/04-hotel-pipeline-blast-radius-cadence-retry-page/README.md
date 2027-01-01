@@ -36,15 +36,15 @@ flowchart LR
         S3
     end
 
-    S1 --> T1[Transform: orchestration_15mins<br/>Schedule: every 15 min | Retry 3x + DLQ]
-    S2 --> T2[Transform: orchestration_hourly<br/>Schedule: hourly | Retry 3x + DLQ]
-    S3 --> T3[Transform: orchestration_daily<br/>Schedule: daily | Retry 3x + DLQ]
+    S1 --> T1[Transform: orchestration_15mins<br/>Schedule: every 15 min<br/>Retry 3x + DLQ]
+    S2 --> T2[Transform: orchestration_hourly<br/>Schedule: hourly<br/>Retry 3x + DLQ]
+    S3 --> T3[Transform: orchestration_daily<br/>Schedule: daily<br/>Retry 3x + DLQ]
 
     subgraph ELT
         T1 --> B[Storage: bronze]
         T2 --> B
         T3 --> B
-        B --> M[Transform: Airflow hourly merge<br/>Schedule: hourly | Merge upsert<br/>Retry 3x + Page on-call on failure]
+        B --> M[Transform: Airflow hourly merge<br/>Schedule: hourly<br/>Merge upsert<br/>Retry 3x + Page on-call on failure]
         M --> C[Storage: curated]
     end
 
