@@ -54,4 +54,24 @@ flowchart LR
     B --> O2 --> C --> Q
     Q --> F
     Q --> R
-Component ConfigurationLayerComponentSchedule / CadenceDelivery / Load StrategyData Quality & FreshnessAlerting ConfigurationIngestionorchestration_hourlyHourlyAt least onceFreshness: within 15 minPage on-call, on failure, on SLA missIngestionDAG_15minsEvery 15 minAt least once—Page on-call, on failure, on SLA missRaw Storebronze_db—Apply CDCCompleteness; Freshness: within 15 minPage on-call, on SLA miss, on failure, on quality failureCuratedorchestrated_hourlyHourlyAt least once——Curatedcurated.rides—Merge (upsert)—On failureQualityquality_gate———Validates hourly buildConsumersfinance_dashboard, maintence_report———Read from quality_gateKey Design DecisionsAlert at the raw store, not just the quality gateA downstream quality gate only evaluates data that actually arrives. If an upstream source goes completely silent, the gate won't fire. Placing freshness and SLA-miss alerting directly on bronze_db pages the ingestion team immediately before the hourly job serves stale data.Operational Check: Per-Source Freshness ClocksBecause kafka_dock_events lands hourly while membership_db lands every 15 minutes, applying a single global 15-minute freshness threshold to bronze_db will trigger false pages for the hourly source. In production, configure freshness thresholds per source on its own independent clock.
+```
+
+
+## Component Configuration
+
+| Layer | Component | Schedule / Cadence | Delivery / Load Strategy | Data Quality & Freshness | Alerting Configuration |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| **Ingestion** | `orchestration_hourly` | Hourly | At least once | Freshness: within 15 min | Page on-call, on failure, on SLA miss |
+| **Ingestion** | `DAG_15mins` | Every 15 min | At least once | — | Page on-call, on failure, on SLA miss |
+| **Raw Store** | `bronze_db` | — | Apply CDC | Completeness; Freshness: within 15 min | **Page on-call**, **on SLA miss**, on failure, on quality failure |
+| **Curated** | `orchestrated_hourly` | Hourly | At least once | — | — |
+| **Curated** | `curated.rides` | — | Merge (upsert) | — | On failure |
+| **Quality** | `quality_gate` | — | — | — | Validates hourly build |
+| **Consumers** | `finance_dashboard`, `maintence_report` | — | — | — | Read from `quality_gate` |
+
+Key Design Decisions
+Alert at the raw store, not just the quality gate
+A downstream quality gate only evaluates data that actually arrives. If an upstream source goes completely silent, the gate won't fire. Placing freshness and SLA-miss alerting directly on bronze_db pages the ingestion team immediately before the hourly job serves stale data.
+
+Operational Check: Per-Source Freshness Clocks
+Because kafka_dock_events lands hourly while membership_db lands every 15 minutes, applying a single global 15-minute freshness threshold to bronze_db will trigger false pages for the hourly source. In production, configure freshness thresholds per source on its own independent clock.
