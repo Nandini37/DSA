@@ -52,6 +52,8 @@ flowchart LR
     Q --> R1[Storage: pricing_model]
     Q --> R2[Consumer: finance report]
     Q --> R3[Consumer: revenue_dashboard]
+
+```
 Takeaways
 Key idea: Concentrate alerting (like page on-call on failure) and retry policies (retry 3x with backoff) on the single choke-point stage (Airflow hourly merge) whose failure stalls all downstream readers (pricing_model, finance report, and revenue_dashboard). Mark every source's ingestion cadence explicitly (every 15 min, hourly, daily) and wire the quality_gate (completeness, validity) to release data to every downstream consumer.
 
